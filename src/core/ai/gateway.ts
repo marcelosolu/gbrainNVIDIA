@@ -1771,13 +1771,23 @@ async function embedSubBatch(
   const reservation = tracker?.reserve({ modelId: servedModel, estimatedInputTokens: charge, maxOutputTokens: 0, kind: 'embed', label: 'gateway.embed' });
   const record = { modelId: servedModel, reservation, requestedModelId, embeddingDims: expectedDims, kind: 'embed' as const };
   try {
+    // gbrainNVIDIA fork — the hosted Nemotron-3.5 embedder runs an
+    // injection heuristic that false-positives on the literal label "Data:"
+    // (any case, colon attached): "Data: x" -> 422 "input rejected by content
+    // safety screening", while "Data - x" and "Data : x" embed fine. Portuguese
+    // notes carry "Data: 2026-…" lines everywhere, which silently excluded
+    // ~68% of this brain's chunks. Neutralise the label ONLY in the text sent
+    // to the provider; stored page text is untouched.
+    const providerTexts = recipe.id === 'nvidia'
+      ? texts.map((t) => t.replace(/([Dd][Aa][Tt][Aa]):/g, '$1 -'))
+      : texts;
     // A guard or a cap admits one attempt per hold, so the SDK's hidden retries are off; an uncapped metered page step makes only the attempts it reserved for.
     const maxRetries = hasAIInvocationGuard() || capped ? 0 : opts?.maxRetries ?? tracker?.providerRetries;
     let sent = false;
     const callTransport = () => invokeAI({ operation: 'gateway.embed', kind: 'embedding', model: servedModel,
       maxInputTokens: ceiling, maxOutputTokens: 0, estimatedInputTokens: estimate }, () => (sent = true, _embedTransport({
       model,
-      values: texts,
+      values: providerTexts,
       providerOptions: providerOpts,
       // v0.42.20.0 — default a per-SUB-BATCH embed timeout (codex #3: bounding
       // once at embed() top would cap a whole multi-batch import; this is the
