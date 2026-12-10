@@ -64,6 +64,7 @@ describe('isConversationFactsEligiblePage', () => {
       ['email/c', 'email', { conversation_parseable: 'true' }],
       ['email/d', 'email-digest', { conversation_parseable: 'no' }],
       ['conversations/e', 'conversation', {}],
+      ['conversations/days/2026-04-14', 'conversation', { transcript_archive_index: { day: '2026-04-14', conversations: 1 } }],
       ['notes/f', 'note', {}],
     ];
     for (const [slug, type, fm] of pages) await seed(slug, type, fm);
@@ -107,6 +108,14 @@ describe('#5330 the backlog drains', () => {
 
   test('granular collector types count, as the extractor enumerates them', async () => {
     await seed('email/digest', 'email-digest', {});
+    expect((await computeConversationFactsBacklogCheck(engine)).details?.backlog).toBe(1);
+  });
+
+  test('a transcript-archive day index is never counted as conversation backlog', async () => {
+    await seed('conversations/days/2026-04-14', 'conversation', { transcript_archive_index: { day: '2026-04-14', conversations: 1 } }, '# Conversations on 2026-04-14\n\n- [[conversations/hermes/2026-04-14/hermes-1]] (hermes, 2 messages)');
+    await seed('conversations/hermes/2026-04-14/hermes-1', 'conversation', {});
+    // Only the real conversation is in the backlog; the day index (which can
+    // never segment) is not counted, so it cannot pin the check at warn.
     expect((await computeConversationFactsBacklogCheck(engine)).details?.backlog).toBe(1);
   });
 });
