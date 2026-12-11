@@ -220,6 +220,9 @@ export function renderDayIndex(day: string, timezone: string, entries: readonly 
     date: day,
     id: 'archive-day-index-d' + day.replace(/-/g, ''),
     ...(readableBy ? { readable_by: readableBy } : {}),
+    // The index holds links, not turns: it must never enter the
+    // conversation-facts backlog (eligibility also honors the marker below).
+    conversation_parseable: false,
     transcript_archive_index: { day, timezone, conversations: sorted.length },
   };
   const lines = sorted.map(e => '- [[' + e.slug + ']] (' + e.harness + ', ' + e.messages + ' message' + (e.messages === 1 ? '' : 's') + ')');
