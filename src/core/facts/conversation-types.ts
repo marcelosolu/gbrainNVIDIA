@@ -101,6 +101,10 @@ export function isConversationFactsEligiblePage(
   strict = false,
 ): boolean {
   if (!concreteTypes.includes(page.type)) return false;
+  // A transcript-archive day index shares `type: conversation` but holds links
+  // to the day's conversations, not turns: it can never segment, so it must
+  // not sit in the backlog forever (the same convention first-session.ts uses).
+  if (page.frontmatter?.transcript_archive_index !== undefined && page.frontmatter?.transcript_archive_index !== null) return false;
   const marker = flagText(page.frontmatter?.conversation_parseable);
   if (FLAG_FALSE.includes(marker)) return false;
   return !strict || page.type === 'conversation' || FLAG_TRUE.includes(marker);
@@ -111,6 +115,7 @@ export function conversationFactsEligibleSql(alias: string, typesParam: string, 
   const marker = `LOWER(BTRIM(COALESCE(${alias}.frontmatter->>'conversation_parseable', '')))`;
   const list = (values: string[]) => values.map(v => `'${v}'`).join(', ');
   return `${alias}.type = ANY(${typesParam}::text[]) AND ${marker} NOT IN (${list(FLAG_FALSE)})` +
+    ` AND COALESCE(BTRIM(${alias}.frontmatter->>'transcript_archive_index'), '') = ''` +
     (strict ? ` AND (${alias}.type = 'conversation' OR ${marker} IN (${list(FLAG_TRUE)}))` : '');
 }
 
